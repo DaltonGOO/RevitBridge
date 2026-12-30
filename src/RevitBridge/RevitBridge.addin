@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>RevitBridge</Name>
+    <Assembly>RevitBridge\RevitBridge.dll</Assembly>
+    <FullClassName>RevitBridge.App</FullClassName>
+    <AddInId>6F3B2C1E-8D4A-4E7B-9C25-1A7E5D90B3F4</AddInId>
+    <VendorId>RevitBridge</VendorId>
+    <VendorDescription>RevitBridge - run and test add-in code in a live Revit session</VendorDescription>
+  </AddIn>
+</RevitAddIns>
