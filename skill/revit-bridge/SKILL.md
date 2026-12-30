@@ -92,8 +92,17 @@ Handle Revit's popups yourself. Do not leave them for the user to click.
   was answered; this is also how to assert on a command's dialog text. Auto-answer switches itself
   off after `-Seconds` so it can't swallow the user's own dialogs later; turn it off sooner with
   `dialogs -Off` when done.
+- **Avoid `-Default`.** Write a rule for each dialog you expect and leave the rest on screen. A
+  blanket default once answered Revit's own warning dialog (`Dialog_Revit_DocWarnDialog`, e.g.
+  "Multiple Spaces are in the same enclosed region") in a way that cancelled a link reload, and
+  the test then failed for a reason that had nothing to do with the add-in. For Revit's own
+  warning and error dialogs, use `windows` and `click -Button "OK"`.
+- A TaskDialog's `message` in the log is its main instruction only, so write rules against that
+  line. Add-in TaskDialogs usually have an empty id.
 - Auto-answer only sees dialogs Revit raises through its API (TaskDialogs and message boxes). A
   WPF or WinForms window opened by an add-in shows up in `windows` instead; use `click`.
+- To test a changed linked model, replace the linked file on disk while the host is closed, then
+  open the host. Opening a model that loads a changed link can raise warnings; expect a popup.
 - **To run a real ribbon command**, post it from a snippet and let auto-answer handle its dialogs:
   `uiapp.PostCommand(RevitCommandId.LookupCommandId("CustomCtrl_%CustomCtrl_%<Tab>%<Panel>%<ButtonName>"))`.
   The command runs after the snippet returns, with real `ExternalCommandData`.
