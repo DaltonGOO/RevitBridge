@@ -19,6 +19,8 @@ namespace RevitBridge
                 var mainThread = new MainThread();
                 mainThread.Attach(ExternalEvent.Create(mainThread));
 
+                DialogWatcher.Attach(application);
+
                 _server = new BridgeServer(mainThread, application.ControlledApplication.VersionNumber);
                 _server.Start();
                 Log($"Started on port {_server.Port} (Revit {application.ControlledApplication.VersionNumber})");
@@ -34,7 +36,7 @@ namespace RevitBridge
 
         public Result OnShutdown(UIControlledApplication application)
         {
-            try { _server?.Dispose(); }
+            try { DialogWatcher.Detach(application); _server?.Dispose(); }
             catch (Exception ex) { Log("Shutdown failed: " + ex); }
             return Result.Succeeded;
         }

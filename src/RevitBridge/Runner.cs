@@ -21,6 +21,23 @@ namespace RevitBridge
         public int TimeoutSeconds { get; set; }
     }
 
+    internal sealed class DialogPolicy
+    {
+        /// <summary>"auto" answers dialogs for a limited time, "off" shows them to the user. Empty leaves the mode alone.</summary>
+        public string? Mode { get; set; }
+        /// <summary>Answer for dialogs no rule matches, e.g. "Ok" or "Cancel". Empty leaves those dialogs on screen.</summary>
+        public string? Default { get; set; }
+        /// <summary>Text found in the dialog id or message, mapped to the answer to give.</summary>
+        public Dictionary<string, string>? Rules { get; set; }
+        public int Seconds { get; set; }
+        public bool Clear { get; set; }
+    }
+
+    internal sealed class ShutdownRequest
+    {
+        public bool DiscardChanges { get; set; }
+    }
+
     internal sealed class ErrorInfo
     {
         public string Type = "";
@@ -57,8 +74,28 @@ namespace RevitBridge
                 ["activeDocument"] = doc?.Title,
                 ["activeDocumentPath"] = doc?.PathName,
                 ["activeView"] = doc?.ActiveView?.Name,
-                ["openDocuments"] = app.Documents.Cast<Document>().Select(d => d.Title).ToList(),
+                ["openDocuments"] = app.Documents.Cast<Document>().Where(d => !d.IsLinked).Select(d => new Dictionary<string, object?>
+                {
+                    ["title"] = d.Title,
+                    ["path"] = d.PathName,
+                    ["unsavedChanges"] = d.IsModified,
+                }).ToList(),
             };
+        }
+
+        /// <summary>Closes Revit the normal way. Refuses when a document has unsaved changes, unless told to discard them.</summary>
+        public static object? Shutdown(UIApplication uiapp, bool discardChanges)
+        {
+            var unsaved = uiapp.Application.Documents.Cast<Document>()
+                .Where(d => !d.IsLinked && d.IsModified).Select(d => d.Title).ToList();
+            if (unsaved.Count > 0 && !discardChanges)
+                throw new InvalidOperationException(
+                    "Not closing Revit: unsaved changes in " + string.Join(", ", unsaved) + ". Save them, or ask again with discard.");
+
+            // Answer "No" to the save prompts on the way out. With nothing unsaved there are none.
+            DialogWatcher.SetAuto("No", null, 120);
+            uiapp.PostCommand(RevitCommandId.LookupPostableCommandId(PostableCommand.ExitRevit));
+            return unsaved.Count == 0 ? "Revit is closing." : "Revit is closing. Discarding changes in " + string.Join(", ", unsaved) + ".";
         }
 
         public static object? Invoke(UIApplication uiapp, InvokeRequest request)

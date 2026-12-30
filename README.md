@@ -71,6 +71,20 @@ return walls.GroupBy(w => w.WallType.Name).ToDictionary(g => g.Key, g => g.Count
 }
 ```
 
+The client also drives Revit itself, so nobody has to sit and click:
+
+```powershell
+rb.ps1 start -RevitVersion 2026        # start Revit and wait until it is ready
+rb.ps1 windows                         # list open popups, with their text and buttons
+rb.ps1 click -Button "Always Load"     # press a button on a popup
+rb.ps1 dialogs -Auto -Rules "Saved=Ok" # answer Revit's dialogs automatically for a while
+rb.ps1 dialogs                         # log of the dialogs Revit raised
+rb.ps1 restart                         # close Revit and start it again
+```
+
+`stop` and `restart` refuse to close Revit while a document has unsaved changes, unless you pass
+`-DiscardChanges`. Auto-answer always switches itself off after a set time.
+
 `invoke` calls a static method, or an instance method on a class with a parameterless
 constructor. Parameters are filled by type: `UIApplication`, `UIDocument`, `Document`,
 `Application`, and `string` (receives `-ArgsJson`).
@@ -83,9 +97,10 @@ code that runs well through the bridge.
 - `IExternalCommand.Execute` cannot be called directly, because Revit does not let add-ins
   construct `ExternalCommandData`. Put the command's logic in a method that takes
   `UIApplication` or `Document` and test that.
-- Code that shows a modal dialog blocks Revit until someone clicks it.
-- Code runs when Revit is idle. If a dialog is open or a command is in progress, the request
-  times out.
+- Code runs when Revit is idle. If a popup is open or a command is in progress, the request
+  times out. `windows` shows what is in the way.
+- Auto-answer covers dialogs Revit raises through its API. Windows an add-in opens itself are
+  handled with `windows` and `click`.
 - Async methods are not awaited.
 
 ## Security

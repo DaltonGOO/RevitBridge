@@ -5,7 +5,7 @@
     <!-- Built once against the oldest supported Revit; the same DLL loads in newer versions. -->
     <RevitVersion Condition="'$(RevitVersion)' == ''">2025</RevitVersion>
     <RevitDir Condition="'$(RevitDir)' == ''">C:\Program Files\Autodesk\Revit $(RevitVersion)</RevitDir>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>disable</ImplicitUsings>

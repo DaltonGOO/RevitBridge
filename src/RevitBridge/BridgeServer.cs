@@ -193,6 +193,30 @@ namespace RevitBridge
                 return Success(result, "");
             }
 
+            // Dialog state is answered without touching Revit, so it works while a dialog blocks Revit.
+            if (request.HttpMethod == "GET" && path == "/dialogs")
+            {
+                return Success(DialogWatcher.State(), "");
+            }
+
+            if (request.HttpMethod == "POST" && path == "/dialogs")
+            {
+                var policy = await ReadBody<DialogPolicy>(request).ConfigureAwait(false) ?? new DialogPolicy();
+                if (policy.Clear) DialogWatcher.Clear();
+                if (string.Equals(policy.Mode, "auto", StringComparison.OrdinalIgnoreCase))
+                    DialogWatcher.SetAuto(policy.Default, policy.Rules, policy.Seconds);
+                else if (string.Equals(policy.Mode, "off", StringComparison.OrdinalIgnoreCase))
+                    DialogWatcher.SetOff();
+                return Success(DialogWatcher.State(), "");
+            }
+
+            if (request.HttpMethod == "POST" && path == "/shutdown")
+            {
+                var shutdown = await ReadBody<ShutdownRequest>(request).ConfigureAwait(false) ?? new ShutdownRequest();
+                var result = await _mainThread.RunAsync(app => Runner.Shutdown(app, shutdown.DiscardChanges), TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+                return Success(result, "");
+            }
+
             if (request.HttpMethod == "POST" && path == "/invoke")
             {
                 InvokeRequest? invoke;
@@ -213,7 +237,14 @@ namespace RevitBridge
                 return failure;
             }
 
-            return Failure("NotFound", $"No route for {request.HttpMethod} {path}. Routes: GET /ping, GET /status, POST /invoke.", null);
+            return Failure("NotFound", $"No route for {request.HttpMethod} {path}. Routes: GET /ping, GET /status, GET /dialogs, POST /dialogs, POST /invoke, POST /shutdown.", null);
+        }
+
+        private static async Task<T?> ReadBody<T>(HttpListenerRequest request) where T : class
+        {
+            using var reader = new StreamReader(request.InputStream, Encoding.UTF8);
+            var text = await reader.ReadToEndAsync().ConfigureAwait(false);
+            return string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<T>(text, Json);
         }
 
         private static Dictionary<string, object?> Success(object? result, string output) =>

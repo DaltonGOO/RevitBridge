@@ -24,6 +24,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\sk
 | `instances` | Lists running Revit sessions that have the bridge. |
 | `run <file.cs>` | Compiles a snippet and runs it in Revit. |
 | `invoke <dll> -Type <Namespace.Class> -Method <Name>` | Calls a method in an already built DLL. |
+| `start [-RevitVersion 2026] [-Open model.rvt]` | Starts Revit and waits until it is ready. Exits with code 2 and prints the popup if one is in the way. |
+| `wait` | Waits until Revit is ready. Use it after answering a startup popup. |
+| `stop [-DiscardChanges] [-Force]` | Closes Revit the normal way. Refuses if a document has unsaved changes. |
+| `restart` | `stop`, then `start`. Needed after installing or updating an add-in that Revit loads at startup. |
+| `windows` | Lists the popups open in Revit, with their text and buttons. Works even when Revit is blocked or still starting. |
+| `click -Button "<text>" [-Window "<text in the popup>"]` | Presses a button on a popup. |
+| `dialogs` | Shows the log of dialogs Revit raised, and whether each was answered or left for the user. |
+| `dialogs -Auto [-Default Ok] [-Rules "text=Answer;..."] [-Seconds 300]` | Answers Revit's dialogs automatically for a while. `dialogs -Off` stops it. |
 
 Options: `-Rollback` undoes every model change afterwards. `-Reference "a.dll;b.dll"` lets a
 snippet use the add-in's own classes. `-ArgsJson '<text>'` is handed to the code as a string.
@@ -67,6 +75,35 @@ rb.ps1 run check.cs -Reference "C:\dev\MyAddin\bin\Debug\net8.0-windows\MyAddin.
 `Application`, and `string` (gets `-ArgsJson`). The method can be static or on a class with a
 parameterless constructor.
 
+## Popups, and starting and stopping Revit
+
+Handle Revit's popups yourself. Do not leave them for the user to click.
+
+- **Something seems stuck** (a timeout, or `start` exits with code 2): run `windows`. It prints each
+  popup's text and buttons. Answer with `click -Button "..."`, then `wait` or retry.
+- **Unsigned add-in prompt at startup** ("The publisher of this add-in could not be verified"):
+  click `Always Load` for the user's own add-ins and ones this session built. For anything you
+  don't recognise, ask the user.
+- **Dialogs your test will raise** (a command's TaskDialogs, save prompts): turn on auto-answer
+  first, e.g. `dialogs -Auto -Clear -Rules "Saved=Ok;caught up=CommandLink1" -Seconds 120`. A rule
+  matches text in the dialog's id or message. Answers: `Ok`, `Cancel`, `Yes`, `No`, `Close`,
+  `Retry`, `CommandLink1` to `CommandLink4` (command links count from the top). Without `-Default`,
+  dialogs no rule matches stay on screen. Afterwards run `dialogs` to read what appeared and how it
+  was answered; this is also how to assert on a command's dialog text. Auto-answer switches itself
+  off after `-Seconds` so it can't swallow the user's own dialogs later; turn it off sooner with
+  `dialogs -Off` when done.
+- Auto-answer only sees dialogs Revit raises through its API (TaskDialogs and message boxes). A
+  WPF or WinForms window opened by an add-in shows up in `windows` instead; use `click`.
+- **To run a real ribbon command**, post it from a snippet and let auto-answer handle its dialogs:
+  `uiapp.PostCommand(RevitCommandId.LookupCommandId("CustomCtrl_%CustomCtrl_%<Tab>%<Panel>%<ButtonName>"))`.
+  The command runs after the snippet returns, with real `ExternalCommandData`.
+- **Restart Revit** with `restart` after changing an add-in that is loaded at startup. `stop`
+  refuses when a document has unsaved changes. Only pass `-DiscardChanges` for documents you
+  created for testing, never for the user's work; ask them to save instead. `-Force` ends the
+  process if Revit will not close.
+- Revit 2026 loads a new `.addin` manifest as soon as it appears in the Addins folder, and raises
+  the unsigned prompt right then.
+
 ## Rules that matter
 
 - **Changing the model needs a transaction.** Open one in the snippet
@@ -76,16 +113,16 @@ parameterless constructor.
   commit normally from the code's point of view. Return what you need to see, because created
   elements are gone afterwards. Without `-Rollback`, edits are real and land in the user's open
   model - ask before making them.
-- **Never show a modal dialog** (`TaskDialog.Show`, `MessageBox`, a WPF `ShowDialog`). It blocks
-  Revit until the user clicks, and the run times out.
+- **Don't show a modal dialog from a snippet** (`TaskDialog.Show`, `MessageBox`, a WPF
+  `ShowDialog`) unless auto-answer is on for it. It blocks Revit and the run times out.
 - **`IExternalCommand.Execute` cannot be called directly**, because `ExternalCommandData` cannot
   be constructed. Test the logic the command calls instead; suggest moving it into a method that
   takes `UIApplication` or `Document` if it is all inline.
-- A timeout that says Revit did not become idle means a dialog is open or the user is in the
-  middle of a command. Ask the user to finish or close it. Do not retry in a loop.
-- If no Revit is found: the user needs to start Revit and, on the first start after install,
-  choose "Always Load" for RevitBridge. Startup problems are logged to
+- A timeout that says Revit did not become idle means a popup is open or the user is in the
+  middle of a command. Run `windows`. If there is no popup, the user is working: ask them.
+- If no Revit is found, run `start`. Startup problems are logged to
   `%LOCALAPPDATA%\RevitBridge\bridge.log`.
+- If the user has their own work open in Revit, don't stop or restart it without asking.
 
 ## Seeing the view
 
