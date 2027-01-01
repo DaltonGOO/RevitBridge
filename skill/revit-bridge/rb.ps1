@@ -410,7 +410,7 @@ __BODY__
     $project = @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>$(if ([int]$instance.revitVersion -ge 2027) { 'net10.0-windows' } else { 'net8.0-windows' })</TargetFramework>
     <AssemblyName>Snippet</AssemblyName>
     <UseWPF>true</UseWPF>
     <LangVersion>latest</LangVersion>
